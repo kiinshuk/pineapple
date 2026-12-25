@@ -32,7 +32,7 @@ object CrashLogger {
             lastCrash = text
             Log.e(TAG, "uncaught exception", throwable)
             try {
-                File(context.filesDir, FILE_NAME).writeText(text)
+                CrashLogFile(context.filesDir).write(text)
             } catch (t: Throwable) {
                 Log.e(TAG, "failed to persist crash log", t)
             }
@@ -46,8 +46,7 @@ object CrashLogger {
     fun readPersisted(context: Context): String? {
         if (lastCrash != null) return lastCrash
         return try {
-            val f = File(context.filesDir, FILE_NAME)
-            if (f.exists()) f.readText().also { lastCrash = it } else null
+            CrashLogFile(context.filesDir).read()?.also { lastCrash = it }
         } catch (t: Throwable) {
             null
         }
@@ -56,13 +55,13 @@ object CrashLogger {
     fun clearPersisted(context: Context) {
         lastCrash = null
         try {
-            File(context.filesDir, FILE_NAME).delete()
+            CrashLogFile(context.filesDir).clear()
         } catch (t: Throwable) {
             // best effort
         }
     }
 
-    private fun format(thread: Thread, throwable: Throwable): String {
+    internal fun format(thread: Thread, throwable: Throwable): String {
         val sw = StringWriter()
         throwable.printStackTrace(PrintWriter(sw))
         return buildString {
@@ -73,5 +72,17 @@ object CrashLogger {
             appendLine("-------- stack --------")
             appendLine(sw.toString().trimEnd())
         }
+    }
+}
+
+internal class CrashLogFile(directory: File) {
+    private val file = File(directory, CrashLogger.FILE_NAME)
+
+    fun write(text: String) = file.writeText(text)
+
+    fun read(): String? = if (file.exists()) file.readText() else null
+
+    fun clear() {
+        file.delete()
     }
 }
